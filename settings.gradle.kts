@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "Advocatra"
 include(":core")
 include(":vault")
+include(":app")

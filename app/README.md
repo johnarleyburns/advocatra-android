@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
-# app (module placeholder)
+# app
 
-Reserved for the Jetpack Compose app module, added once `:core`'s schema has
-stabilized enough to build a UI on top of it. Not wired into
-`settings.gradle.kts` yet.
+The Jetpack Compose app module (`com.android.application`, minSdk 26,
+compileSdk/targetSdk 35 — see `CLAUDE.md`/`docs/architecture/TECHNICAL-DESIGN.md`
+§9). Currently a bootstrap-only "Hello Advocatra" screen proving the
+module builds and runs; real vault create/unlock/connected navigation
+and case-management CRUD land in later PRs.

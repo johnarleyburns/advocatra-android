@@ -371,11 +371,18 @@ advocatra-case-verifier/        # deferred to M3: cross-platform fixture parity
   vectors, not just internally consistent. `advocatra-mcp` unlocks (never
   creates) a vault by consuming `@advocatra/vault` directly via a git
   submodule, not an independent port — a deliberate exception, since it's
-  a Node/TS tool itself, unlike the native apps. What's still missing on
-  Android specifically is the Android-Keystore-backed secure storage of
-  the unwrapped master key and any UI (needs a real Android Gradle Plugin
-  module and SDK-aware CI, neither set up yet) — the crypto/manifest/
-  local-storage/networking logic itself is done and tested. The
+  a Node/TS tool itself, unlike the native apps. **Resolved:** Android's
+  real Android Gradle Plugin `:app` module and SDK-aware CI now exist —
+  minSdk 26, compileSdk/targetSdk 35, AGP 8.7.2 (the band compatible with
+  this repo's already-pinned Gradle 8.9), Compose via the Kotlin-matched
+  `org.jetbrains.kotlin.plugin.compose` plugin (tied to Kotlin 2.0.21,
+  not the old `composeOptions` mechanism), `androidx.navigation:
+  navigation-compose` for the nav graph. Still missing: the
+  Android-Keystore-backed secure storage of the unwrapped master key —
+  `androidx.security:security-crypto` is the planned approach (the
+  direct analog of iOS's existing Keychain-backed key storage), not yet
+  implemented — and any real case-management UI beyond a bootstrap
+  screen. The
   server-side storage half is done too — `GET`/`PUT /vault/manifest` on
   the `Vault` DO (opaque, session-gated, ported from Saldima's
   `/app/vault/keys`) — so any client can store/fetch the manifest. Every
