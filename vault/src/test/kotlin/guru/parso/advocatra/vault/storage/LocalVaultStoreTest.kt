@@ -7,7 +7,9 @@ import guru.parso.advocatra.vault.crypto.EnvelopeAad
 import guru.parso.advocatra.vault.crypto.EnvelopePurpose
 import java.nio.file.Files
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 class LocalVaultStoreTest {
@@ -85,5 +87,19 @@ class LocalVaultStoreTest {
             )
         storeA.saveManifest(created.manifest)
         assertNull(storeB.loadManifest())
+    }
+
+    @Test
+    fun `device id is stable across calls`() {
+        val store = makeStore()
+        val first = store.deviceId()
+        val second = store.deviceId()
+        assertEquals(first, second)
+        assertTrue(first.isNotEmpty())
+    }
+
+    @Test
+    fun `device id differs between stores`() {
+        assertFalse(makeStore().deviceId() == makeStore().deviceId())
     }
 }
