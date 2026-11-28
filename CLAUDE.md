@@ -21,27 +21,50 @@ All three mirror `docs/architecture/TECHNICAL-DESIGN.md`.
   `packages/case` and `packages/billing`. No `android.*`, Compose, Billing
   or networking imports — it must also run in plain JVM tests, which is
   how it's verified in this sandbox (no Android emulator needed).
-- **`:sync`** and **`:app`** (Compose, Android Keystore-backed encrypted
-  storage) are not yet created — see TECHNICAL-DESIGN.md's milestone order.
+- **`:vault`** (pure Kotlin/JVM, like `:core`): the real vault --
+  `createVault`/`unlockVaultWith*`, local on-disk storage, and the cloud
+  networking client. Everything it needs (`javax.crypto` for AES-GCM/
+  PBKDF2/HMAC, `java.net.http.HttpClient` for networking, plain
+  `java.io.File` for storage) is standard JDK, not `android.*` --
+  unlike iOS's CryptoKit/Keychain, none of this needs a real device or
+  emulator to test, which is why it's fully covered by real, passing
+  tests (not a blind spot).
+- **`:app`** (Compose, Android Keystore-backed encrypted storage of the
+  unwrapped master key) is **not yet created** — this is the one piece
+  that genuinely needs `android.*` (Keystore, biometric prompt) and a
+  real Android Gradle Plugin module, which this repo's CI doesn't set up
+  yet (no Android SDK step — `ci.yml` only ever runs plain-JVM Gradle
+  tasks). See TECHNICAL-DESIGN.md's milestone order.
 
 ### Layout
 
 ```
-settings.gradle.kts    include(":core") only, for now
+settings.gradle.kts    include(":core", ":vault")
 core/                   pure-Kotlin/JVM mirror of packages/case + packages/billing
 core/src/test/kotlin/   JUnit5 tests proving the same invariants as the
                         TS unit tests (hand-ported, not shared code)
+vault/                  pure-Kotlin/JVM vault: crypto/ (Pbkdf2, Hkdf, Envelope,
+                        VaultKey, DataKey, RecoveryCode), Manifest, VaultAccess,
+                        VaultRecordsSummary, VaultSnapshot, storage/LocalVaultStore,
+                        networking/AdvocatraCloudClient
+vault/src/test/kotlin/  round-trip tests plus CrossPlatformFixtureVectorsTest.kt --
+                        hardcoded vectors from advocatra's
+                        scripts/generate-vault-fixtures.mjs proving byte-identical
+                        output against the real web implementation
 docs/architecture/TECHNICAL-DESIGN.md   mirrored copy
 ```
 
 `sync/` and `app/` exist as placeholder directories with a README only;
-they are not wired into `settings.gradle.kts` yet.
+they are not wired into `settings.gradle.kts` yet. `sync/`'s eventual
+job (snapshot upload/lease) is being scoped separately; `app/` needs the
+Android SDK/Keystore decision above before it can exist for real.
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
 | `./gradlew :core:test` | pure JVM tests, no Android/network |
+| `./gradlew :vault:test` | pure JVM tests for the vault -- crypto, storage, networking, no Android/emulator needed |
 
 ## Test-first, always
 
@@ -87,10 +110,37 @@ they are not wired into `settings.gradle.kts` yet.
 
 ## Definition of done (every PR)
 
-- A test failed first and passes now; `./gradlew :core:test` is green.
+- A test failed first and passes now; `./gradlew :core:test :vault:test` is green.
 - No secrets, environments, rulesets, tags or Play Console uploads touched.
 
 ## Status
 
 Foundational scaffold: `:core` mirrors the web repo's case/billing schema,
-with JUnit5 tests proving the key invariants. No storage, sync, or UI yet.
+with JUnit5 tests proving the key invariants.
+
+The real vault now exists too: `:vault` (found missing entirely by a
+cross-platform audit -- an exhaustive grep across this repo turned up
+zero vault/crypto code before this) has `createVault`/
+`unlockWithPassphrase`/`unlockWithRecoveryCode`, independently
+implemented against `javax.crypto` -- verified byte-identical to the
+real web implementation where cross-platform interop matters (not just
+internally consistent), via hardcoded vectors from `advocatra`'s
+`scripts/generate-vault-fixtures.mjs` in
+`CrossPlatformFixtureVectorsTest.kt`. The wrap step is AES-256-GCM, not
+AES-KW, matching web/iOS (see `advocatra`'s `TECHNICAL-DESIGN.md` §5).
+`LocalVaultStore` persists the manifest/snapshot on disk (injected
+directory, so it's real Android storage once `:app` passes
+`Context.filesDir`); `AdvocatraCloudClient` covers login,
+`GET`/`PUT /vault/manifest`, `GET /vault/snapshot`. Everything in
+`:vault` is plain JDK (`javax.crypto`, `java.net.http`, `java.io.File`)
+with **no** `android.*` import, so unlike iOS's Darwin-gated crypto,
+none of it is a testing blind spot -- all 30 tests run for real in this
+repo's own CI, no emulator needed.
+
+Not yet done, and genuinely blocked on a decision rather than just
+unwritten: Android-Keystore-backed biometric gating of the unwrapped
+master key (iOS's `VaultKeychain` equivalent), any Compose UI, and a
+real `:app` module -- these need the Android Gradle Plugin, a
+`compileSdk`/`minSdk` choice, and an Android-SDK CI job that doesn't
+exist yet. Snapshot upload/lease (the `:sync` placeholder) is separate,
+not-yet-started work.
