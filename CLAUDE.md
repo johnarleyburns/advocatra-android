@@ -130,17 +130,26 @@ internally consistent), via hardcoded vectors from `advocatra`'s
 AES-KW, matching web/iOS (see `advocatra`'s `TECHNICAL-DESIGN.md` §5).
 `LocalVaultStore` persists the manifest/snapshot on disk (injected
 directory, so it's real Android storage once `:app` passes
-`Context.filesDir`); `AdvocatraCloudClient` covers login,
-`GET`/`PUT /vault/manifest`, `GET /vault/snapshot`. Everything in
-`:vault` is plain JDK (`javax.crypto`, `java.net.http`, `java.io.File`)
-with **no** `android.*` import, so unlike iOS's Darwin-gated crypto,
-none of it is a testing blind spot -- all 30 tests run for real in this
-repo's own CI, no emulator needed.
+`Context.filesDir`), plus a `deviceId()` generated once and reused
+across syncs. `AdvocatraCloudClient` covers login,
+`GET`/`PUT /vault/manifest`, `GET`/`POST /vault/snapshot`, and
+`POST /vault/lease` -- the full client-side half of snapshot sync now
+exists (`acquireLease`/`uploadSnapshot`, with a dedicated
+`VaultSyncConflictException` on a 409, never silently retried or
+merged, per `TECHNICAL-DESIGN.md` §7). Everything in `:vault` is plain
+JDK (`javax.crypto`, `java.net.http`, `java.io.File`) with **no**
+`android.*` import, so unlike iOS's Darwin-gated crypto, none of it is
+a testing blind spot -- all 35 tests run for real in this repo's own
+CI, no emulator needed.
 
 Not yet done, and genuinely blocked on a decision rather than just
 unwritten: Android-Keystore-backed biometric gating of the unwrapped
 master key (iOS's `VaultKeychain` equivalent), any Compose UI, and a
 real `:app` module -- these need the Android Gradle Plugin, a
 `compileSdk`/`minSdk` choice, and an Android-SDK CI job that doesn't
-exist yet. Snapshot upload/lease (the `:sync` placeholder) is separate,
-not-yet-started work.
+exist yet. Until `:app` exists, `acquireLease`/`uploadSnapshot` have no
+UI action wired to them (iOS's equivalent "Sync Now" button has nowhere
+to live here yet) -- the client capability is real and tested, the app
+to use it isn't. `:sync` stays an unused placeholder; its job moved
+into `:vault` instead, matching how `AdvocatraSync` never became a
+separate module on iOS either.

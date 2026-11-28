@@ -15,9 +15,26 @@ import kotlinx.serialization.json.Json
 
 class CloudAuthException(message: String) : Exception(message)
 
+/**
+ * A 409 from /vault/lease or /vault/snapshot: another device holds the
+ * lease, or this upload was based on a stale revision. Never silently
+ * retried or merged -- per TECHNICAL-DESIGN.md §7, the app must tell the
+ * user to pull the newer revision first.
+ */
+class VaultSyncConflictException(message: String) : Exception(message)
+
 data class SnapshotDownload(val revision: Int, val snapshot: EncryptedEnvelope?)
 
 data class SessionInfo(val userId: String, val email: String, val tenantId: String)
+
+/** Mirrors packages/sync/src/lease.ts's EditingLease. */
+@Serializable
+data class EditingLease(
+    val vaultId: String,
+    val deviceId: String,
+    val acquiredAt: String,
+    val expiresAt: String,
+)
 
 /** Just the one call VaultAccess-driven unlock needs -- lets tests pass a fake instead of a real client. */
 interface ManifestSource {
@@ -106,6 +123,56 @@ class AdvocatraCloudClient(private val tenantHost: String) : ManifestSource, Sna
         }
         val decoded = json.decodeFromString<SnapshotBody>(response.body())
         return SnapshotDownload(decoded.revision, decoded.snapshot)
+    }
+
+    @Serializable
+    private data class LeaseRequestBody(val deviceId: String)
+
+    @Serializable
+    private data class LeaseResponseBody(val lease: EditingLease)
+
+    fun acquireLease(deviceId: String): EditingLease {
+        val request =
+            HttpRequest.newBuilder(url("/vault/lease"))
+                .header("content-type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.encodeToString(LeaseRequestBody(deviceId))))
+                .build()
+        val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() == 409) {
+            throw VaultSyncConflictException(errorMessage(response.body(), "lease conflict"))
+        }
+        if (response.statusCode() !in 200..299) {
+            throw CloudAuthException("POST /vault/lease failed: ${response.statusCode()}")
+        }
+        return json.decodeFromString<LeaseResponseBody>(response.body()).lease
+    }
+
+    @Serializable
+    private data class UploadBody(val deviceId: String, val baseRevision: Int, val snapshot: EncryptedEnvelope)
+
+    @Serializable
+    private data class UploadResponseBody(val revision: Int)
+
+    /**
+     * Returns the new revision on success. Throws VaultSyncConflictException
+     * on a 409 (lease held elsewhere, or baseRevision is stale) -- never
+     * retries or merges.
+     */
+    fun uploadSnapshot(deviceId: String, baseRevision: Int, snapshot: EncryptedEnvelope): Int {
+        val body = UploadBody(deviceId, baseRevision, snapshot)
+        val request =
+            HttpRequest.newBuilder(url("/vault/snapshot"))
+                .header("content-type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.encodeToString(body)))
+                .build()
+        val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() == 409) {
+            throw VaultSyncConflictException(errorMessage(response.body(), "upload conflict"))
+        }
+        if (response.statusCode() !in 200..299) {
+            throw CloudAuthException(errorMessage(response.body(), "POST /vault/snapshot failed"))
+        }
+        return json.decodeFromString<UploadResponseBody>(response.body()).revision
     }
 
     @Serializable

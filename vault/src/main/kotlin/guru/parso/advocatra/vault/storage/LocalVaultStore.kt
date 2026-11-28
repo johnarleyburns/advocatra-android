@@ -4,6 +4,8 @@ package guru.parso.advocatra.vault.storage
 import guru.parso.advocatra.vault.VaultManifest
 import guru.parso.advocatra.vault.crypto.EncryptedEnvelope
 import java.io.File
+import java.nio.charset.StandardCharsets
+import java.util.UUID
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -29,6 +31,7 @@ class LocalVaultStore(private val directory: File) {
 
     private val manifestFile get() = File(directory, "manifest.json")
     private val snapshotFile get() = File(directory, "snapshot.json")
+    private val deviceIdFile get() = File(directory, "device-id.txt")
     private val json = Json { ignoreUnknownKeys = true }
 
     fun loadManifest(): VaultManifest? {
@@ -47,5 +50,19 @@ class LocalVaultStore(private val directory: File) {
 
     fun saveSnapshot(envelope: EncryptedEnvelope) {
         snapshotFile.writeText(json.encodeToString(envelope))
+    }
+
+    /**
+     * A random id generated once per local vault and reused across syncs, so
+     * the server's single-editing-lease can tell "this device renewing its
+     * own lease" from "a different device." Not a secret; not the vault id.
+     */
+    fun deviceId(): String {
+        if (deviceIdFile.exists()) {
+            return deviceIdFile.readText(StandardCharsets.UTF_8)
+        }
+        val generated = UUID.randomUUID().toString()
+        deviceIdFile.writeText(generated, StandardCharsets.UTF_8)
+        return generated
     }
 }
