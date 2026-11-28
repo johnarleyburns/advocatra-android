@@ -29,17 +29,25 @@ All three mirror `docs/architecture/TECHNICAL-DESIGN.md`.
   unlike iOS's CryptoKit/Keychain, none of this needs a real device or
   emulator to test, which is why it's fully covered by real, passing
   tests (not a blind spot).
-- **`:app`** (Compose, Android Keystore-backed encrypted storage of the
-  unwrapped master key) is **not yet created** — this is the one piece
-  that genuinely needs `android.*` (Keystore, biometric prompt) and a
-  real Android Gradle Plugin module, which this repo's CI doesn't set up
-  yet (no Android SDK step — `ci.yml` only ever runs plain-JVM Gradle
-  tasks). See TECHNICAL-DESIGN.md's milestone order.
+- **`:app`** (`com.android.application`, Compose) now exists as a real,
+  CI-built module — **minSdk 26, compileSdk/targetSdk 35, AGP 8.7.2**
+  (the Gradle-8.9-compatible band), Compose via the Kotlin-matched
+  `org.jetbrains.kotlin.plugin.compose` plugin. Currently a
+  bootstrap-only "Hello Advocatra" screen; real vault/case-management UI
+  lands in later PRs. Android-Keystore-backed storage of the unwrapped
+  master key (iOS's Keychain equivalent) is still not implemented —
+  `androidx.security:security-crypto` is the planned approach (see
+  TECHNICAL-DESIGN.md §9) but isn't wired up yet.
+- **Version catalog**: `gradle/libs.versions.toml` is now the single
+  source of truth for every dependency/plugin version across all
+  modules — don't go back to inline version literals in a
+  `build.gradle.kts`.
 
 ### Layout
 
 ```
-settings.gradle.kts    include(":core", ":vault")
+settings.gradle.kts    include(":core", ":vault", ":app")
+gradle/libs.versions.toml  the one place every dependency/plugin version is pinned
 core/                   pure-Kotlin/JVM mirror of packages/case + packages/billing
 core/src/test/kotlin/   JUnit5 tests proving the same invariants as the
                         TS unit tests (hand-ported, not shared code)
@@ -51,13 +59,14 @@ vault/src/test/kotlin/  round-trip tests plus CrossPlatformFixtureVectorsTest.kt
                         hardcoded vectors from advocatra's
                         scripts/generate-vault-fixtures.mjs proving byte-identical
                         output against the real web implementation
+app/                    the real Android Gradle Plugin + Compose module (bootstrap
+                        "Hello Advocatra" screen only so far)
 docs/architecture/TECHNICAL-DESIGN.md   mirrored copy
 ```
 
-`sync/` and `app/` exist as placeholder directories with a README only;
-they are not wired into `settings.gradle.kts` yet. `sync/`'s eventual
-job (snapshot upload/lease) is being scoped separately; `app/` needs the
-Android SDK/Keystore decision above before it can exist for real.
+`sync/` still exists as a placeholder directory with a README only, not
+wired into `settings.gradle.kts` -- its eventual job (snapshot
+upload/lease) already moved into `:vault` instead (see Status).
 
 ## Commands
 
@@ -65,6 +74,7 @@ Android SDK/Keystore decision above before it can exist for real.
 | --- | --- |
 | `./gradlew :core:test` | pure JVM tests, no Android/network |
 | `./gradlew :vault:test` | pure JVM tests for the vault -- crypto, storage, networking, no Android/emulator needed |
+| `./gradlew :app:assembleDebug` | builds the Android app -- needs a real Android SDK; this sandbox doesn't have one, so this only runs for real in CI (the `app` job in `ci.yml`), never locally in this environment |
 
 ## Test-first, always
 
@@ -110,7 +120,9 @@ Android SDK/Keystore decision above before it can exist for real.
 
 ## Definition of done (every PR)
 
-- A test failed first and passes now; `./gradlew :core:test :vault:test` is green.
+- A test failed first and passes now; `./gradlew :core:test :vault:test` is green
+  locally, and `:app:assembleDebug` is green in real CI (not verifiable locally
+  in this sandbox -- there's no Android SDK here).
 - No secrets, environments, rulesets, tags or Play Console uploads touched.
 
 ## Status
@@ -142,14 +154,29 @@ JDK (`javax.crypto`, `java.net.http`, `java.io.File`) with **no**
 a testing blind spot -- all 35 tests run for real in this repo's own
 CI, no emulator needed.
 
-Not yet done, and genuinely blocked on a decision rather than just
-unwritten: Android-Keystore-backed biometric gating of the unwrapped
-master key (iOS's `VaultKeychain` equivalent), any Compose UI, and a
-real `:app` module -- these need the Android Gradle Plugin, a
-`compileSdk`/`minSdk` choice, and an Android-SDK CI job that doesn't
-exist yet. Until `:app` exists, `acquireLease`/`uploadSnapshot` have no
-UI action wired to them (iOS's equivalent "Sync Now" button has nowhere
-to live here yet) -- the client capability is real and tested, the app
-to use it isn't. `:sync` stays an unused placeholder; its job moved
-into `:vault` instead, matching how `AdvocatraSync` never became a
-separate module on iOS either.
+The `:app` module blocker is resolved: a real Android Gradle Plugin +
+Compose module now exists and builds in CI (minSdk 26, compileSdk/
+targetSdk 35, AGP 8.7.2, Compose via the Kotlin-matched
+`org.jetbrains.kotlin.plugin.compose` plugin, `androidx.navigation:
+navigation-compose` pulled in for the navigation work to come) --
+currently a bootstrap-only "Hello Advocatra" screen, not yet wired to
+any vault/case-management logic. A new `gradle/libs.versions.toml`
+version catalog is now the single source of truth for every
+dependency/plugin version (migrated `:core`/`:vault` onto it too, no
+behavior change). A new `app` CI job (`android-actions/setup-android`
++ `./gradlew :app:assembleDebug`) is the only verification this module
+has -- this sandbox has no Android SDK, so none of the AGP/Compose/
+version-catalog wiring could be checked locally the way `:core`/
+`:vault`'s pure-JVM code is; real CI is the actual gate here, same as
+iOS's `apple` job.
+
+Still not yet done: Android-Keystore-backed biometric gating of the
+unwrapped master key (iOS's Keychain equivalent) -- `androidx.security:
+security-crypto` is the planned approach, not yet implemented -- and
+any real vault/case-management UI beyond the bootstrap screen. Until
+then, `acquireLease`/`uploadSnapshot` still have no UI action wired to
+them (iOS's equivalent "Sync Now" button has nowhere to live here yet)
+-- the client capability is real and tested, the app to use it isn't.
+`:sync` stays an unused placeholder; its job already moved into
+`:vault` instead, matching how `AdvocatraSync` never became a separate
+module on iOS either.
