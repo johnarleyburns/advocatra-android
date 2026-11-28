@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package guru.parso.advocatra.core
 
+import kotlinx.serialization.Serializable
+
 /** Mirrors `packages/billing/src/retainer.ts`. */
+@Serializable
 data class RetainerDeposit(
     val date: String,
     val amountCents: Int,
     val paymentId: String? = null,
 )
 
+@Serializable
 data class RetainerDraw(
     val date: String,
     val amountCents: Int,
@@ -15,6 +19,7 @@ data class RetainerDraw(
     val description: String? = null,
 )
 
+@Serializable
 data class Retainer(
     val id: String,
     val taxpayerId: String,

@@ -4,13 +4,17 @@ package guru.parso.advocatra.core
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /** Mirrors `packages/case/src/task.ts`. */
+@Serializable
 enum class CaseTaskStatus {
-    OPEN,
-    DONE,
+    @SerialName("open") OPEN,
+    @SerialName("done") DONE,
 }
 
+@Serializable
 data class CaseTask(
     val id: String,
     val matterId: String,

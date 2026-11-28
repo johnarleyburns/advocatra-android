@@ -1,26 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package guru.parso.advocatra.core
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /** Mirrors `packages/case/src/matter.ts`. Tax Court is first-class — see TECHNICAL-DESIGN.md §4. */
+@Serializable
 enum class MatterCategory {
-    EXAMINATION,
-    COLLECTION,
-    CDP,
-    APPEALS,
-    PENALTIES,
-    INNOCENT_SPOUSE,
-    EMPLOYMENT_TAX,
-    INFORMATION_REPORTING,
-    TAX_COURT,
-    OTHER,
+    @SerialName("examination") EXAMINATION,
+    @SerialName("collection") COLLECTION,
+    @SerialName("cdp") CDP,
+    @SerialName("appeals") APPEALS,
+    @SerialName("penalties") PENALTIES,
+    @SerialName("innocent-spouse") INNOCENT_SPOUSE,
+    @SerialName("employment-tax") EMPLOYMENT_TAX,
+    @SerialName("information-reporting") INFORMATION_REPORTING,
+    @SerialName("tax-court") TAX_COURT,
+    @SerialName("other") OTHER,
 }
 
+@Serializable
 enum class MatterStatus {
-    OPEN,
-    PENDING,
-    CLOSED,
+    @SerialName("open") OPEN,
+    @SerialName("pending") PENDING,
+    @SerialName("closed") CLOSED,
 }
 
+@Serializable
 data class TaxCourtDetails(
     val court: String = "United States Tax Court",
     val docketNumber: String? = null,
@@ -37,6 +43,7 @@ data class TaxCourtDetails(
     val appealInfo: String? = null,
 )
 
+@Serializable
 data class Matter(
     val id: String,
     val taxpayerId: String,

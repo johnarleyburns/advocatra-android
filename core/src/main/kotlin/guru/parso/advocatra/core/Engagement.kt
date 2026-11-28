@@ -1,21 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package guru.parso.advocatra.core
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /** Mirrors `packages/billing/src/engagement.ts`. */
+@Serializable
 enum class EngagementPricingType {
-    FLAT,
-    HOURLY,
-    RETAINER,
+    @SerialName("flat") FLAT,
+    @SerialName("hourly") HOURLY,
+    @SerialName("retainer") RETAINER,
 }
 
+@Serializable
 enum class EngagementStatus {
-    PROPOSED,
-    ACCEPTED,
-    ACTIVE,
-    COMPLETED,
-    CANCELLED,
+    @SerialName("proposed") PROPOSED,
+    @SerialName("accepted") ACCEPTED,
+    @SerialName("active") ACTIVE,
+    @SerialName("completed") COMPLETED,
+    @SerialName("cancelled") CANCELLED,
 }
 
+@Serializable
 data class Engagement(
     val id: String,
     val taxpayerId: String,

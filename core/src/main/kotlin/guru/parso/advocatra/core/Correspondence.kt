@@ -1,21 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package guru.parso.advocatra.core
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /** Mirrors `packages/case/src/correspondence.ts`. */
+@Serializable
 enum class CorrespondenceDirection {
-    INBOUND,
-    OUTBOUND,
+    @SerialName("inbound") INBOUND,
+    @SerialName("outbound") OUTBOUND,
 }
 
+@Serializable
 enum class CorrespondenceMethod {
-    MAIL,
-    FAX,
-    EFAX,
-    PORTAL,
-    PHONE,
-    EMAIL,
+    @SerialName("mail") MAIL,
+    @SerialName("fax") FAX,
+    @SerialName("efax") EFAX,
+    @SerialName("portal") PORTAL,
+    @SerialName("phone") PHONE,
+    @SerialName("email") EMAIL,
 }
 
+@Serializable
 data class Correspondence(
     val id: String,
     val matterId: String,

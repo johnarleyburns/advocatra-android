@@ -3,15 +3,35 @@ package guru.parso.advocatra.core
 
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /** Mirrors `packages/billing/src/fee-schedule.ts`. */
 const val MINIMUM_GUARANTEE_DAYS: Int = 30
 
-enum class LineItemPricingType {
-    FLAT,
-    HOURLY,
+/** `Instant` as the same ISO-8601 string `z.iso.datetime()` produces/accepts on the TS side. */
+object InstantIso8601Serializer : KSerializer<Instant> {
+    override val descriptor = PrimitiveSerialDescriptor("Instant", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: Instant) {
+        encoder.encodeString(value.toString())
+    }
+
+    override fun deserialize(decoder: Decoder): Instant = Instant.parse(decoder.decodeString())
 }
 
+@Serializable
+enum class LineItemPricingType {
+    @SerialName("flat") FLAT,
+    @SerialName("hourly") HOURLY,
+}
+
+@Serializable
 data class FeeScheduleLineItem(
     val serviceCode: String,
     val label: String,
@@ -20,11 +40,13 @@ data class FeeScheduleLineItem(
     val amountCents: Int,
 )
 
+@Serializable
 @ConsistentCopyVisibility
 data class FeeSchedule private constructor(
     val id: String,
     val title: String,
     val effectiveDate: String,
+    @Serializable(with = InstantIso8601Serializer::class)
     val publishedAt: Instant,
     /** Minimum days this schedule must be honored once published. Defaults to 30. */
     val guaranteeDays: Int,

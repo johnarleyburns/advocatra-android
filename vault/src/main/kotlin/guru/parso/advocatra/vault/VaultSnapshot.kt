@@ -7,6 +7,9 @@ import guru.parso.advocatra.vault.crypto.Envelope
 import guru.parso.advocatra.vault.crypto.EnvelopeAad
 import guru.parso.advocatra.vault.crypto.EnvelopePurpose
 import java.nio.charset.StandardCharsets
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /** Must match RECORDS_SCHEMA_VERSION in packages/vault/src/snapshot.ts. */
 const val RECORDS_SCHEMA_VERSION = 1
@@ -23,6 +26,28 @@ const val EMPTY_VAULT_RECORDS_JSON =
  * master key, and encrypt/decrypt the whole-vault records envelope.
  */
 object VaultSnapshot {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Typed decode -- mirrors `decryptVaultSnapshot`'s `VaultRecordsSchema.parse()` step. */
+    fun decryptRecords(
+        envelope: EncryptedEnvelope,
+        masterKeyMaterial: ByteArray,
+        vaultId: String,
+    ): VaultRecords {
+        val plaintext = decryptRecordsRaw(envelope, masterKeyMaterial, vaultId)
+        return json.decodeFromString<VaultRecords>(String(plaintext, StandardCharsets.UTF_8))
+    }
+
+    /** Typed encode -- mirrors `encryptVaultSnapshot`. */
+    fun encryptRecords(
+        records: VaultRecords,
+        masterKeyMaterial: ByteArray,
+        vaultId: String,
+    ): EncryptedEnvelope {
+        val plaintext = json.encodeToString(records).toByteArray(StandardCharsets.UTF_8)
+        return encryptRecords(plaintext, masterKeyMaterial, vaultId)
+    }
+
     fun decryptRecordsSummary(
         envelope: EncryptedEnvelope,
         masterKeyMaterial: ByteArray,
