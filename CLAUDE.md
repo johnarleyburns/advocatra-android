@@ -170,6 +170,44 @@ version-catalog wiring could be checked locally the way `:core`/
 `:vault`'s pure-JVM code is; real CI is the actual gate here, same as
 iOS's `apple` job.
 
+`:vault` now has a typed `VaultRecords` (in `VaultRecords.kt`), the
+real counterpart to `packages/vault/src/records.ts`'s
+`VaultRecordsSchema` -- an aggregate of `:core`'s actual
+`Taxpayer`/`Matter`/`CaseTask`/`Correspondence`/`ActivityLogEntry`/
+`CaseDocument` classes plus a `billing` sub-object, not just the
+array-length-counting `VaultRecordsSummary` that existed before. This
+required `:core`'s classes to become `kotlinx.serialization`
+`@Serializable` for the first time, each enum given an explicit
+`@SerialName` per constant matching the TS schema's exact lowercase/
+kebab string values (`TaxpayerType.INDIVIDUAL` -> `"individual"`, etc.)
+-- getting this wrong would silently break cross-platform snapshot
+compatibility without any test catching it, so every value was checked
+directly against the real `packages/case`/`packages/billing` TS source
+in `advocatra`, not assumed from the Kotlin enum names.
+`FeeSchedule.publishedAt: Instant` needed a small hand-written
+`InstantIso8601Serializer` (kotlinx.serialization has no `Instant`
+support built in); `FeeSchedule`'s private constructor turned out to
+work fine with the `@Serializable` plugin's generated serializer with
+no special handling needed. `VaultSnapshot` gained typed
+`decryptRecords`/`encryptRecords` alongside the existing opaque-`Data`/
+summary-only paths (both kept, nothing removed). `:vault` now depends
+on `:core` for the first time. All of this is pure-JVM and real-tested
+locally in this sandbox exactly like the rest of `:vault` -- no Android
+SDK needed for any of it.
+
+**Known, deliberately out-of-scope gap found along the way**: `:core`'s
+`FeeSchedule`/`FeeScheduleLineItem` predate this session's web-side fix
+adding a required `FeeScheduleLineItem.id` and a
+`FeeSchedule.guaranteeDaysOverrideReason` field (see `advocatra`'s
+`CLAUDE.md` Status) -- Android's billing mirror was never updated to
+match. This doesn't break anything today (an older-shaped
+`FeeSchedule`/line-item JSON from Android still round-trips on Android
+alone, and `ignoreUnknownKeys = true` means a newer-shaped one from
+another platform decodes without crashing, just silently dropping
+those two fields on this platform) but it is a real schema drift
+worth its own follow-up PR, not fixed here since it's outside this
+PR's scope.
+
 Still not yet done: Android-Keystore-backed biometric gating of the
 unwrapped master key (iOS's Keychain equivalent) -- `androidx.security:
 security-crypto` is the planned approach, not yet implemented -- and

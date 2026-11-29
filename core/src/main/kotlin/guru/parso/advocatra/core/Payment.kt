@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package guru.parso.advocatra.core
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /** Mirrors `packages/billing/src/payment.ts`. */
+@Serializable
 enum class PaymentMethod {
-    CHECK,
-    ACH,
-    CARD,
-    CASH,
-    RETAINER_DRAW,
+    @SerialName("check") CHECK,
+    @SerialName("ach") ACH,
+    @SerialName("card") CARD,
+    @SerialName("cash") CASH,
+    @SerialName("retainer-draw") RETAINER_DRAW,
 }
 
+@Serializable
 data class Payment(
     val id: String,
     val invoiceId: String,

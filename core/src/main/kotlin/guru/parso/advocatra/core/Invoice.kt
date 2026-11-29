@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package guru.parso.advocatra.core
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /** Mirrors `packages/billing/src/invoice.ts`. */
+@Serializable
 enum class InvoiceStatus {
-    DRAFT,
-    SENT,
-    PARTIALLY_PAID,
-    PAID,
-    OVERDUE,
-    VOID,
+    @SerialName("draft") DRAFT,
+    @SerialName("sent") SENT,
+    @SerialName("partially_paid") PARTIALLY_PAID,
+    @SerialName("paid") PAID,
+    @SerialName("overdue") OVERDUE,
+    @SerialName("void") VOID,
 }
 
+@Serializable
 data class InvoiceLineItem(
     val description: String,
     val quantity: Double,
@@ -20,6 +25,7 @@ data class InvoiceLineItem(
     val engagementId: String? = null,
 )
 
+@Serializable
 data class Invoice(
     val id: String,
     val taxpayerId: String,

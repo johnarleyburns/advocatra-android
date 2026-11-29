@@ -2,8 +2,10 @@
 package guru.parso.advocatra.core
 
 import kotlin.math.roundToInt
+import kotlinx.serialization.Serializable
 
 /** Mirrors `packages/billing/src/time-entry.ts`. */
+@Serializable
 data class TimeEntry(
     val id: String,
     val engagementId: String,

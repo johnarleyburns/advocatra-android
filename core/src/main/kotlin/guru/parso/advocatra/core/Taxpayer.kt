@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package guru.parso.advocatra.core
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /** Mirrors `packages/case/src/taxpayer.ts`. Hand-ported, not shared code. */
+@Serializable
 enum class TaxpayerType {
-    INDIVIDUAL,
-    BUSINESS,
+    @SerialName("individual") INDIVIDUAL,
+    @SerialName("business") BUSINESS,
 }
 
+@Serializable
 data class RepresentationAuthorization(
     val onFile: Boolean,
     val form: String? = null,
     val signedDate: String? = null,
 )
 
+@Serializable
 data class Taxpayer(
     val id: String,
     val type: TaxpayerType,
