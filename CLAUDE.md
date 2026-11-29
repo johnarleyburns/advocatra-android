@@ -32,12 +32,15 @@ All three mirror `docs/architecture/TECHNICAL-DESIGN.md`.
 - **`:app`** (`com.android.application`, Compose) now exists as a real,
   CI-built module — **minSdk 26, compileSdk/targetSdk 35, AGP 8.7.2**
   (the Gradle-8.9-compatible band), Compose via the Kotlin-matched
-  `org.jetbrains.kotlin.plugin.compose` plugin. Currently a
-  bootstrap-only "Hello Advocatra" screen; real vault/case-management UI
-  lands in later PRs. Android-Keystore-backed storage of the unwrapped
-  master key (iOS's Keychain equivalent) is still not implemented —
-  `androidx.security:security-crypto` is the planned approach (see
-  TECHNICAL-DESIGN.md §9) but isn't wired up yet.
+  `org.jetbrains.kotlin.plugin.compose` plugin. It now has a real
+  vault stage machine (bootstrapping/create-vault/locked/show-recovery-
+  code/connected, mirroring iOS's `VaultFlowViewModel`) and
+  Android-Keystore-backed storage of the unwrapped master key via
+  `androidx.security:security-crypto`, gated by `androidx.biometric`
+  `BiometricPrompt` on subsequent unlocks (falling back to passphrase/
+  recovery-code entry). Real per-object-type case-management UI
+  (taxpayers, matters, tasks, correspondence, documents, activity) is
+  still later PRs — the connected screen only shows summary counts.
 - **Version catalog**: `gradle/libs.versions.toml` is now the single
   source of truth for every dependency/plugin version across all
   modules — don't go back to inline version literals in a
@@ -59,8 +62,10 @@ vault/src/test/kotlin/  round-trip tests plus CrossPlatformFixtureVectorsTest.kt
                         hardcoded vectors from advocatra's
                         scripts/generate-vault-fixtures.mjs proving byte-identical
                         output against the real web implementation
-app/                    the real Android Gradle Plugin + Compose module (bootstrap
-                        "Hello Advocatra" screen only so far)
+app/                    the real Android Gradle Plugin + Compose module --
+                        vaultflow/ (VaultViewModel, VaultStage, VaultKeyStorage +
+                        its real KeystoreVaultKeyStorage impl, BiometricAuthenticator)
+                        and vaultflow/ui/ (the Compose screen per stage)
 docs/architecture/TECHNICAL-DESIGN.md   mirrored copy
 ```
 
@@ -75,6 +80,7 @@ upload/lease) already moved into `:vault` instead (see Status).
 | `./gradlew :core:test` | pure JVM tests, no Android/network |
 | `./gradlew :vault:test` | pure JVM tests for the vault -- crypto, storage, networking, no Android/emulator needed |
 | `./gradlew :app:assembleDebug` | builds the Android app -- needs a real Android SDK; this sandbox doesn't have one, so this only runs for real in CI (the `app` job in `ci.yml`), never locally in this environment |
+| `./gradlew :app:testDebugUnitTest` | plain-JVM unit tests for `VaultViewModel`'s stage logic against a fake `VaultKeyStorage` -- also only verified in real CI, same reason |
 
 ## Test-first, always
 
@@ -208,13 +214,35 @@ those two fields on this platform) but it is a real schema drift
 worth its own follow-up PR, not fixed here since it's outside this
 PR's scope.
 
-Still not yet done: Android-Keystore-backed biometric gating of the
-unwrapped master key (iOS's Keychain equivalent) -- `androidx.security:
-security-crypto` is the planned approach, not yet implemented -- and
-any real vault/case-management UI beyond the bootstrap screen. Until
-then, `acquireLease`/`uploadSnapshot` still have no UI action wired to
-them (iOS's equivalent "Sync Now" button has nowhere to live here yet)
--- the client capability is real and tested, the app to use it isn't.
+The Android-Keystore-backed-key blocker is resolved too: `:app/vaultflow`
+now has `VaultViewModel` (the direct analog of iOS's
+`VaultFlowViewModel` -- same stage shape: bootstrapping/createVault/
+locked/showRecoveryCode/connected), `VaultKeyStorage` (an interface, so
+`VaultViewModel` has **zero** `android.*` imports and is unit-tested in
+a plain JVM test against an in-memory fake -- no Robolectric, no
+emulator, same testability discipline as `:core`/`:vault`), and
+`KeystoreVaultKeyStorage` (the real implementation: the unwrapped
+master key lives in an `EncryptedSharedPreferences` file whose own key
+is Keystore-managed via `androidx.security.crypto.MasterKey` -- not
+hand-rolled Keystore code). `BiometricAuthenticator` wraps
+`androidx.biometric`'s callback-based `BiometricPrompt` as a suspend
+function; this and the Compose screens (`CreateVaultScreen`,
+`UnlockVaultScreen`, `RecoveryCodeScreen`, `ConnectedScreen`,
+`LoadingScreen`) are UI-layer and device-dependent, with no local or CI
+verification possible (no emulator anywhere in this project's tooling)
+-- real device testing by the owner is the only way to confirm the
+biometric flow itself works, same disclosed limitation as the rest of
+this plan. `MainActivity` is now a `FragmentActivity` (needed for
+`BiometricPrompt`'s dialog) hosting this real stage machine instead of
+the bootstrap-only placeholder. The connected screen shows the same six
+summary counts as iOS's `VaultConnectedView`, as plain rows -- real
+per-object-type navigation/CRUD (taxpayers, matters, tasks,
+correspondence, documents, activity) is still later PRs on both
+platforms.
+
+`acquireLease`/`uploadSnapshot` still have no UI action wired to them
+(iOS's equivalent "Sync Now" button has nowhere to live here yet) --
+the client capability is real and tested, the app doesn't use it yet.
 `:sync` stays an unused placeholder; its job already moved into
 `:vault` instead, matching how `AdvocatraSync` never became a separate
 module on iOS either.

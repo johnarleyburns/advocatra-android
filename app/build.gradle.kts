@@ -46,4 +46,18 @@ dependencies {
     implementation(libs.lifecycle.runtime.ktx)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.activity.compose)
+    implementation(libs.security.crypto)
+    implementation(libs.biometric)
+    implementation(libs.fragment.ktx)
+    implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(kotlin("test"))
+    testImplementation(libs.junit.jupiter)
+}
+
+// AGP names its unit test tasks per build type (testDebugUnitTest,
+// testReleaseUnitTest), not the plain "test" the Kotlin/JVM plugin uses --
+// configure every Test task by type instead of assuming a name.
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
