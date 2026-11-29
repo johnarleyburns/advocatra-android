@@ -377,12 +377,14 @@ advocatra-case-verifier/        # deferred to M3: cross-platform fixture parity
   this repo's already-pinned Gradle 8.9), Compose via the Kotlin-matched
   `org.jetbrains.kotlin.plugin.compose` plugin (tied to Kotlin 2.0.21,
   not the old `composeOptions` mechanism), `androidx.navigation:
-  navigation-compose` for the nav graph. Still missing: the
+  navigation-compose` for the nav graph. **Also resolved:**
   Android-Keystore-backed secure storage of the unwrapped master key —
-  `androidx.security:security-crypto` is the planned approach (the
-  direct analog of iOS's existing Keychain-backed key storage), not yet
-  implemented — and any real case-management UI beyond a bootstrap
-  screen. The
+  `androidx.security:security-crypto` (the direct analog of iOS's
+  existing Keychain-backed key storage), gated by `androidx.biometric`
+  `BiometricPrompt` on subsequent unlocks, falling back to passphrase/
+  recovery-code entry when biometrics aren't available or fail. Still
+  missing: any real case-management UI beyond a bootstrap-style
+  connected screen showing summary counts only. The
   server-side storage half is done too — `GET`/`PUT /vault/manifest` on
   the `Vault` DO (opaque, session-gated, ported from Saldima's
   `/app/vault/keys`) — so any client can store/fetch the manifest. Every

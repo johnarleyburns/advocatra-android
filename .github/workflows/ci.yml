@@ -68,3 +68,5 @@ jobs:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - name: app build
         run: ./gradlew :app:assembleDebug --no-daemon
+      - name: app unit tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
